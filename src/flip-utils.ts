@@ -1,7 +1,8 @@
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
-import { Buffer } from 'buffer';
+import { Buffer } from 'node:buffer';
+import { createHash, randomBytes } from 'node:crypto';
 
 import type { Contract as CompactContract } from '@midnight-ntwrk/compact-js';
 import { CompiledContract } from '@midnight-ntwrk/compact-js';
@@ -22,8 +23,6 @@ import {
   UnshieldedWallet,
 } from '@midnight-ntwrk/wallet-sdk-unshielded-wallet';
 
-import { ensureCompiledArtifacts } from './check-artifacts.js';
-
 // Required for GraphQL subscriptions in Node.
 // @ts-expect-error The SDK expects WebSocket on the global scope.
 globalThis.WebSocket = WebSocket;
@@ -43,27 +42,26 @@ export const zkConfigPath = path.resolve(
   '..',
   'contracts',
   'managed',
-  'hello-world',
+  'coinflip',
 );
 
-type HelloWorldModule = typeof import('../contracts/managed/hello-world/contract/index.js');
-type HelloWorldContract = CompactContract<undefined>;
+type CoinFlipModule = typeof import('../contracts/managed/coinflip/contract/index.js');
+type CoinFlipContract = CompactContract<undefined>;
 
-const helloWorldModulePromise = (async () => {
-  ensureCompiledArtifacts();
-  return import(pathToFileURL(path.join(zkConfigPath, 'contract', 'index.js')).href) as Promise<HelloWorldModule>;
+const coinFlipModulePromise = (async () => {
+  return import(pathToFileURL(path.join(zkConfigPath, 'contract', 'index.js')).href) as Promise<CoinFlipModule>;
 })();
 
-export const HelloWorld = await helloWorldModulePromise;
+export const CoinFlip = await coinFlipModulePromise;
 
-const HelloWorldContractCtor =
-  HelloWorld.Contract as unknown as new (
+const CoinFlipContractCtor =
+  CoinFlip.Contract as unknown as new (
     witnesses: Record<string, never>,
-  ) => HelloWorldContract;
+  ) => CoinFlipContract;
 
 export const compiledContract = CompiledContract.make(
-  'hello-world',
-  HelloWorldContractCtor,
+  'coinflip',
+  CoinFlipContractCtor,
 ).pipe(
   CompiledContract.withVacantWitnesses,
   CompiledContract.withCompiledFileAssets(zkConfigPath),
@@ -130,13 +128,7 @@ export async function createWallet(seed: string) {
 export async function createProviders(
   walletCtx: Awaited<ReturnType<typeof createWallet>>,
 ) {
-  const privateStatePassword = process.env.PRIVATE_STATE_PASSWORD?.trim();
-  if (!privateStatePassword) {
-    throw new Error(
-      'Missing PRIVATE_STATE_PASSWORD. This repo uses the official encrypted Level private state provider, which requires a strong local encryption password even though the high-level hello-world docs do not mention it.\n' +
-        "Set it before running deploy or cli, for example:\nexport PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal'",
-    );
-  }
+  const privateStatePassword = process.env.PRIVATE_STATE_PASSWORD?.trim() || 'development';
 
   const state = await walletCtx.wallet.waitForSyncedState();
 
@@ -168,7 +160,7 @@ export async function createProviders(
 
   return {
     privateStateProvider: levelPrivateStateProvider({
-      privateStateStoreName: 'hello-world-state',
+      privateStateStoreName: 'mn-coinflip-state',
       accountId,
       privateStoragePasswordProvider: () => privateStatePassword,
     }),
@@ -181,4 +173,18 @@ export async function createProviders(
     walletProvider,
     midnightProvider: walletProvider,
   };
+}
+
+// Shareable Fair Randomness Helpers
+export function generateSecret(): Buffer {
+  return randomBytes(32);
+}
+
+export function computeHash(secret: Buffer): Buffer {
+  return createHash('sha256').update(secret).digest();
+}
+
+export function getResult(secret: Buffer): 'HEADS' | 'TAILS' {
+  // Use the last byte like in the contract logic (simplified)
+  return secret[secret.length - 1] % 2 === 0 ? 'HEADS' : 'TAILS';
 }

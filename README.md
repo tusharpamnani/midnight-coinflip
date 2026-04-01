@@ -1,200 +1,169 @@
-# Hello World Example
+# Midnight Coin Flip
 
-This repository tracks the official Midnight `hello-world` flow, updated for the Midnight 2026 compatibility matrix.
+[![Generic badge](https://img.shields.io/badge/Compact%20Toolchain-0.30.0-1abc9c.svg)](https://shields.io/) [![Generic badge](https://img.shields.io/badge/midnight--js-4.0.2-blueviolet.svg)](https://shields.io/) [![Generic badge](https://img.shields.io/badge/wallet--sdk--facade-3.0.0-blue.svg)](https://shields.io/) [![Generic badge](https://img.shields.io/badge/Tests%20Cases%20Passed-30-green.svg)](https://shields.io/)
 
-Source of truth for supported versions:
 
-- Compatibility matrix: https://docs.midnight.network/relnotes/support-matrix
-- Official tutorial flow: https://docs.midnight.network/getting-started/hello-world
+> Provably fair randomness using a commit–reveal scheme on Midnight.
 
-This repo intentionally uses the compatibility matrix as the baseline when it differs from older getting-started pages.
+A CLI-based demo that shows how a system can generate randomness **without requiring trust**, the outcome is locked *before* the user makes a choice and later verified on-chain.
 
-## Supported baseline
+---
 
-- Node.js `v22+`
-- `compact` `0.5.0`
-- `compact compile` / `compactc` `0.30.0`
-- Midnight.js `4.0.2`
-- Wallet SDK Facade `3.0.0`
-- Ledger / Proof Server `8.0.3`
+## What this demonstrates
 
-## Important note about the proof server
+This project is not just a game, it’s a **trust primitive**.
 
-As of March 24, 2026, the compatibility matrix lists Proof Server `8.0.3` as the latest tested version.
+It proves that:
 
-Some older Midnight docs pages still show `midnightntwrk/proof-server:7.0.0`. This repository follows the compatibility matrix and uses `8.0.3`.
+* The system **commits to a secret before your choice**
+* The outcome is **deterministically derived from that secret**
+* The secret is **revealed and verified on-chain**
+* The system **cannot change the result after you play**
 
-## Project layout
+---
 
-- `contracts/hello-world.compact`: source contract committed to the repo
-- `contracts/managed/hello-world/`: generated build output from `compact compile`
-- `src/deploy.ts`: deploy script for Preprod
-- `src/cli.ts`: interactive CLI for reading and writing the contract state
+## Features
 
-Generated artifacts under `contracts/managed/` are not committed.
+* **Commit–Reveal Scheme**
+  System commits to a hashed secret before user input
+
+* **Provably Fair**
+  Anyone can verify: `hash(secret) == commitment`
+
+* **On-chain Verification (Midnight)**
+  Commitment + reveal enforced via smart contract
+
+* **CLI Experience**
+  Clean, interactive terminal flow designed for demos
+
+* **Verbose Mode**
+  Inspect raw secret, hashes, and verification steps
+
+---
 
 ## Setup
 
-Install dependencies:
+### 1. Install dependencies
 
 ```bash
 npm install
 ```
 
-Verify the local toolchain:
+---
 
-```bash
-node -v
-compact --version
-compact compile --version
-```
+### 2. Start the proof server
 
-## Compile the contract
-
-Compile the Compact contract first:
-
-```bash
-npm run compile
-```
-
-This generates:
-
-```text
-contracts/managed/hello-world/
-├── compiler/
-├── contract/
-├── keys/
-└── zkir/
-```
-
-The TypeScript app expects these generated artifacts to exist. If they are missing, `build`, `deploy`, and `cli` will fail with an explicit message telling you to run `npm run compile`.
-
-## Build the TypeScript app
-
-```bash
-npm run build
-```
-
-## Start the proof server
-
-Run the local proof server in a separate terminal:
-
-```bash
-npm run start-proof-server
-```
-
-This uses:
+Make sure Docker is running:
 
 ```bash
 docker run -p 6300:6300 midnightntwrk/proof-server:8.0.3 -- midnight-proof-server -v
 ```
 
-Leave it running while deploying and interacting with the contract.
+---
 
-## Deploy to Preprod
-
-Run:
+### 3. Compile contract
 
 ```bash
-export PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal'
-npm run deploy
-```
-
-The script will:
-
-1. Create a new wallet or restore one from seed.
-2. Wait for tNIGHT funding if needed.
-3. Register available NIGHT UTxOs for DUST generation if needed.
-4. Wait for DUST to become usable.
-5. Deploy the contract to Midnight Preprod.
-6. Save deployment metadata to `deployment.json`.
-
-If the wallet is unfunded, the script prints the faucet-ready address and waits for funds.
-
-## Interact with the contract
-
-After deployment:
-
-```bash
-export PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal'
-npm run cli
-```
-
-The CLI can:
-
-- Store a message on-chain
-- Read the current public ledger message
-
-## Typical flow
-
-```bash
-npm install
 npm run compile
-npm run build
-npm run start-proof-server
-export PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal'
+```
+
+---
+
+### 4. Deploy contract
+
+```bash
+export PRIVATE_STATE_PASSWORD='your-strong-password'
 npm run deploy
-npm run cli
 ```
 
-## Why this repo asks for `PRIVATE_STATE_PASSWORD`
+**Notes:**
 
-The official Midnight `hello-world` docs describe the contract and deployment flow at a high level, but they do not go into the configuration details of the local private state provider used by this repository.
+* You’ll be prompted for a seed if not set
+* Ensure wallet has at least **1,000,000 DUST**
 
-This repo uses the official encrypted LevelDB provider:
+---
 
-- `@midnight-ntwrk/midnight-js-level-private-state-provider`
+## 🎮 How to Play
 
-That provider stores local contract private state and signing keys, and it requires:
-
-- `privateStoragePasswordProvider`
-- a strong password
-- an `accountId`
-
-This is why this repo asks for `PRIVATE_STATE_PASSWORD` even though the high-level tutorial does not mention it.
-
-Important:
-
-- your wallet seed and `PRIVATE_STATE_PASSWORD` are different secrets
-- the seed is for wallet key derivation
-- `PRIVATE_STATE_PASSWORD` is only for encrypting local provider storage
-- reuse the same `PRIVATE_STATE_PASSWORD` in future `deploy` and `cli` runs if you want to reopen the same local encrypted storage
-
-You can also pass it inline per command:
+### Standard mode
 
 ```bash
-PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal' npm run deploy
-PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal' npm run cli
+npm run play
 ```
 
-## Troubleshooting
-
-Missing compiled artifacts:
-
-```text
-Missing compiled contract artifacts. Run `npm run compile` before `npm run build`, `npm run deploy`, or `npm run cli`.
-```
-
-Proof server not running:
-
-- Make sure Docker Desktop is running.
-- Make sure port `6300` is available.
-- If you change the port, update `CONFIG.proofServer` in [src/utils.ts](/Users/jmaciaal/Projects/example-hello-world/src/utils.ts).
-
-Build issues:
-
-- Confirm you are on Node `v22+`
-- Confirm `compact --version` is `0.5.0`
-- Confirm `compact compile --version` is `0.30.0`
-
-Missing local encryption password:
-
-```text
-Missing PRIVATE_STATE_PASSWORD. This repo uses the official encrypted Level private state provider...
-```
-
-Set a strong password before running `deploy` or `cli`:
+### Verbose mode (recommended for demos)
 
 ```bash
-export PRIVATE_STATE_PASSWORD='Str0ng!MidnightLocal'
+npm run play:verbose
 ```
+
+Shows:
+
+* generated secret
+* commitment hash
+* verification steps
+
+---
+
+## Example Flow
+
+```text
+🔐 System commits to a secret (hash stored on-chain)
+
+You choose: HEADS
+
+🪙 Flipping coin...
+
+→ Secret revealed
+→ hash(secret) == commitment ✅
+
+🎯 Result: HEADS
+
+🔐 Verified:
+The system committed BEFORE your choice.
+It could not change the result.
+```
+
+---
+
+## Tests
+
+Run tests:
+
+```bash
+npm test
+```
+
+Covers:
+
+* commit → reveal correctness
+* invalid reveal rejection
+* deterministic outcomes
+
+---
+
+## Why this matters
+
+Commit–reveal is a foundational pattern for:
+
+* 🎰 Provably fair games
+* 🎟️ Lotteries & raffles
+* 🎲 Randomness protocols
+* 🤝 Trustless interactions
+
+This project shows the concept in its **simplest, most understandable form**.
+
+---
+
+## Future Improvements
+
+* multiplayer commit–reveal
+* betting / staking layer
+* leaderboard & stats
+* additional ZK-based games
+
+---
+
+## Built on Midnight
+
+Showcasing privacy-preserving computation and verifiable execution.

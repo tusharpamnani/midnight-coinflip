@@ -7,14 +7,14 @@ const contractSourcePath = path.resolve(
   __dirname,
   '..',
   'contracts',
-  'hello-world.compact',
+  'coinflip.compact',
 );
 const generatedContractPath = path.resolve(
   __dirname,
   '..',
   'contracts',
   'managed',
-  'hello-world',
+  'coinflip',
   'contract',
   'index.js',
 );
@@ -22,13 +22,13 @@ const generatedContractPath = path.resolve(
 export function ensureCompiledArtifacts() {
   if (!fs.existsSync(contractSourcePath)) {
     throw new Error(
-      'Missing contracts/hello-world.compact. Restore the contract source before compiling.',
+      'Missing contracts/coinflip.compact. Restore the contract source before compiling.',
     );
   }
 
   if (!fs.existsSync(generatedContractPath)) {
     throw new Error(
-      'Missing compiled contract artifacts. Run `npm run compile` before `npm run build`, `npm run deploy`, or `npm run cli`.',
+      'Missing compiled contract artifacts. Run `npm run compile` before `npm run build`, `npm run deploy`, or `npm run play`.',
     );
   }
 }

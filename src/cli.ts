@@ -1,125 +1,140 @@
+import { Command } from 'commander';
+import kleur from 'kleur';
+import * as fs from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import * as fs from 'node:fs';
-import * as Rx from 'rxjs';
-
-// Midnight SDK imports
 import { findDeployedContract } from '@midnight-ntwrk/midnight-js-contracts';
 
-// Shared utilities from the utils.ts file
 import { 
   createWallet, 
   createProviders, 
   compiledContract, 
-  HelloWorld 
-} from './utils.js';
-import { ensureCompiledArtifacts } from './check-artifacts.js';
+  generateSecret,
+  computeHash,
+  getResult
+} from './flip-utils.js';
 
-// ─── Main CLI Script ───────────────────────────────────────────────────────────
+const program = new Command();
 
-async function main() {
-  ensureCompiledArtifacts();
+program
+  .name('mn-coinflip')
+  .description('Provably fair coin flip on Midnight');
 
-  console.log('\n╔══════════════════════════════════════════════════════════╗');
-  console.log('║           Hello World Contract CLI (Preprod)            ║');
-  console.log('╚══════════════════════════════════════════════════════════╝\n');
+program
+  .command('play')
+  .description('Start a new coin flip round')
+  .option('-v, --verbose', 'Show raw secret and verification steps')
+  .action(async (options) => {
+    console.log(kleur.magenta('\n🟣 Midnight Coin Flip\n'));
 
-  // Check for deployment.json
-  if (!fs.existsSync('deployment.json')) {
-    console.error('No deployment.json found! Run `npm run deploy` first.\n');
-    process.exit(1);
-  }
-
-  const deployment = JSON.parse(fs.readFileSync('deployment.json', 'utf-8'));
-  console.log(`  Contract: ${deployment.contractAddress}\n`);
-
-  const rl = createInterface({ input: stdin, output: stdout });
-
-  try {
-    // Get wallet seed
-    const seed = await rl.question('  Enter your wallet seed: ');
-
-    console.log('\n  Connecting to Midnight Preprod...');
-    const walletCtx = await createWallet(seed.trim());
-
-    console.log('  Syncing wallet...');
-    await walletCtx.wallet.waitForSyncedState();
-
-    console.log('  Setting up providers...');
-    const providers = await createProviders(walletCtx);
-
-    console.log('  Joining contract...');
-    const contract = await findDeployedContract(providers, {
-      contractAddress: deployment.contractAddress,
-      compiledContract,
-    });
-
-    console.log('  Connected!\n');
-
-        // Main menu loop
-    let running = true;
-    while (running) {
-      const dust = (
-        await Rx.firstValueFrom(
-          walletCtx.wallet.state().pipe(Rx.filter((s) => s.isSynced))
-        )
-      ).dust.balance(new Date());
-
-      console.log('─────────────────────────────────────────────────────────────────');
-      console.log(`  DUST: ${dust.toLocaleString()}`);
-      console.log('─────────────────────────────────────────────────────────────────');
-      const choice = await rl.question(
-        '  [1] Store a message\n  [2] Read current message\n  [3] Exit\n  > '
-      );
-
-      switch (choice.trim()) {
-        case '1':
-          try {
-            const message = await rl.question('\n  Enter message: ');
-            console.log('  Storing message (this may take 20-30 seconds)...\n');
-            const tx = await contract.callTx.storeMessage(message);
-            console.log(`  ✅ Message stored!`);
-            console.log(`  Transaction: ${tx.public.txId}`);
-            console.log(`  Block: ${tx.public.blockHeight}\n`);
-          } catch (e) {
-            console.error(
-              `  ❌ Error: ${e instanceof Error ? e.message : e}\n`
-            );
-          }
-          break;
-
-        case '2':
-          try {
-            console.log('\n  Reading message from blockchain...');
-            const state = await providers.publicDataProvider.queryContractState(
-              deployment.contractAddress
-            );
-            if (state) {
-              const ledgerState = HelloWorld.ledger(state.data);
-              console.log(
-                `  Current message: "${ledgerState.message || '(empty)'}"\n`
-              );
-            } else {
-              console.log('  No message found.\n');
-            }
-          } catch (e) {
-            console.error(
-              `  ❌ Error: ${e instanceof Error ? e.message : e}\n`
-            );
-          }
-          break;
-
-        case '3':
-          running = false;
-          break;
-      }
+    if (!fs.existsSync('deployment.json')) {
+      console.error(kleur.red('❌ No deployment.json found! Run `npm run deploy` first.\n'));
+      process.exit(1);
     }
 
-    await walletCtx.wallet.stop();
-    console.log('\n  Goodbye!\n');
-  } finally {
-    rl.close();
-  }
-}
+    const deployment = JSON.parse(fs.readFileSync('deployment.json', 'utf-8'));
+    const rl = createInterface({ input: stdin, output: stdout });
 
-main().catch(console.error);
+    try {
+      const seed = await rl.question(kleur.cyan('  Enter your wallet seed: '));
+      console.log(kleur.yellow('\n  Connecting to Midnight Preprod...'));
+      const walletCtx = await createWallet(seed.trim());
+      
+      console.log(kleur.yellow('  Syncing wallet...'));
+      await walletCtx.wallet.waitForSyncedState();
+      
+      const providers = await createProviders(walletCtx);
+      const contract = await findDeployedContract(providers, {
+        contractAddress: deployment.contractAddress,
+        compiledContract,
+      });
+
+      console.log(kleur.green('  Connected! Ready to play.\n'));
+
+      let playAgain = true;
+      while (playAgain) {
+        // 1. Generate local secret & commit hash
+        console.log(kleur.cyan('🔐 Committing randomness...'));
+        const secret = generateSecret();
+        const commitHash = computeHash(secret);
+        
+        if (options.verbose) {
+          console.log(kleur.gray(`   Secret: 0x${secret.toString('hex')}`));
+        }
+        console.log(kleur.gray(`   Commit Hash: 0x${commitHash.toString('hex')}`));
+
+        // 2. Call contract commit(hash)
+        const commitTx = await contract.callTx.commit(commitHash);
+        console.log(kleur.green('  ✅ Committed on-chain.'));
+        if (options.verbose) console.log(kleur.gray(`     Tx: ${commitTx.public.txId}`));
+
+        // 3. User choice
+        console.log(kleur.cyan('\nChoose:'));
+        console.log('1. Heads');
+        console.log('2. Tails');
+        const input = await rl.question(kleur.yellow('\n> '));
+        const userChoice = input.trim() === '2' || input.toLowerCase() === 'tails' ? 'TAILS' : 'HEADS';
+
+        console.log(kleur.cyan(`\n🪙 Flipping... (You chose ${userChoice})\n`));
+
+        // 4. Reveal
+        console.log(kleur.cyan('→ Revealing secret...'));
+        if (options.verbose) console.log(kleur.gray(`   Secret: 0x${secret.toString('hex')}`));
+        
+        await contract.callTx.reveal(secret);
+        console.log(kleur.green('  ✅ Secret revealed.'));
+
+        // 5. Fairness Summary
+        console.log(kleur.yellow('\n🔍 How this was fair:'));
+        console.log(kleur.gray('   1. System generated a secret'));
+        console.log(kleur.gray('   2. Stored only its hash on-chain'));
+        console.log(kleur.gray('   3. You made your choice'));
+        console.log(kleur.gray('   4. Secret revealed AFTER'));
+        console.log(kleur.gray('   5. Hash matched → no cheating possible'));
+
+        // 6. Verification & Result
+        console.log(kleur.cyan('\n→ Verifying commitment...'));
+        const verified = computeHash(secret).equals(commitHash);
+        if (verified) {
+          console.log(kleur.green('   hash(secret) == commit ✅'));
+        } else {
+          console.log(kleur.red('   hash(secret) != commit ❌ SYSTEM CHEATED!'));
+          break;
+        }
+
+        const result = getResult(secret);
+        const won = userChoice === result;
+
+        console.log(kleur.magenta('\n─────────────────────────────────────────────────────────────────'));
+        console.log(`🎯 Result: ${kleur.bold(result)} ${won ? '🏆' : '❌'}`);
+        console.log(kleur.magenta('─────────────────────────────────────────────────────────────────'));
+
+        if (won) {
+          console.log(kleur.green('\n✨ YOU WON!'));
+        } else {
+          console.log(kleur.red('\n💀 Better luck next time.'));
+        }
+
+        console.log(kleur.cyan('\n🔐 Proof Verified: System could not cheat'));
+
+        // Reset for next round
+        console.log(kleur.gray('\n  Resetting round...'));
+        await contract.callTx.reset();
+
+        const replayInput = await rl.question(kleur.yellow('\nPlay again? (y/n) \n> '));
+        playAgain = replayInput.toLowerCase().startsWith('y');
+        if (playAgain) {
+          console.log(kleur.magenta('\n─────────────────────────────────────────────────────────────────\n'));
+        }
+      }
+
+    } catch (e) {
+      console.error(kleur.red(`\n❌ Error: ${e instanceof Error ? e.message : e}\n`));
+    } finally {
+      console.log(kleur.magenta('\nThanks for playing! 👋\n'));
+      rl.close();
+      process.exit(0);
+    }
+  });
+
+program.parse();

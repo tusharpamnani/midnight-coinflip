@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../../../",
+  "sources": ["contracts/coinflip.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAAA;;;;;;;;;;MAMA,AAAA,MAGC;;;;;cAHqB,MAAe;;;;;;;;;;;;;;;;;;yCAAf,MAAe;;;;;;;mEAAf,MAAe;;;OAGpC;MAED,AAAA,MAGC;;;;;cAHqB,QAAiB;;;;;;;;;;;;;;;;;;yCAAjB,QAAiB;;;;;;;mEAAjB,QAAiB;;;OAGtC;MAED,AAAA,KAEC;;;;;;;;;;;;;;;;;;;;;;OAAA;;;;;;;;;;;;GAAC;EAlBF;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;IAEA;;;;;;;;;yEAAqC;IACrC;;;;;;;;;yEAAgC;IAChC;;;;;;;;;yEAAyC;;;;;;;GAcvC;EAZF,AAAA,SAGC,4BAHqB,MAAe;IACnC;;;;;;;2HAAuB,MAAI;;yEAAhB;IACX;;;;;;;;;yEAAQ;;GACT;EAED,AAAA,SAGC,4BAHqB,QAAiB;IACrC;;;;;;;2HAA2B,QAAM;;yEAAlB;IACf;;;;;;;;;yEAAQ;;GACT;EAED,AAAA,QAEC;IADC;;;;;;;;;yEAAQ;;GACT;;;;;;;;;;;;;;;;IAhBD;qCAAA;;;;;;;;;;;0GAAqC;KAAA;IACrC;qCAAA;;;;;;;;;;;0GAAgC;KAAA;IAChC;qCAAA;;;;;;;;;;;0GAAyC;KAAA;;;;;;;;;;"
+}

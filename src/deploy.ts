@@ -1,157 +1,66 @@
+import * as fs from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import * as Rx from 'rxjs';
-import { Buffer } from 'buffer';
-
-// Midnight.js imports
+import { createWallet, createProviders, compiledContract } from './flip-utils.js';
 import { deployContract } from '@midnight-ntwrk/midnight-js-contracts';
-import { toHex } from '@midnight-ntwrk/midnight-js-utils';
-import { unshieldedToken } from '@midnight-ntwrk/ledger-v8';
-import { generateRandomSeed } from '@midnight-ntwrk/wallet-sdk-hd';
-
-// Shared utilities from the utils.ts file
-import { 
-  createWallet, 
-  createProviders, 
-  compiledContract, 
-  zkConfigPath,
-} from './utils.js';
-import { ensureCompiledArtifacts } from './check-artifacts.js';
-
-// ─── Main Deploy Script ────────────────────────────────────────────────────────
+import { firstValueFrom, filter } from 'rxjs';
+import kleur from 'kleur';
 
 async function main() {
-  ensureCompiledArtifacts();
-
-  console.log('\n╔══════════════════════════════════════════════════════════════╗');
-  console.log('║        Deploy Hello World to Midnight Preprod                ║');
-  console.log('╚══════════════════════════════════════════════════════════════╝\n');
-
-  // Check if contract is compiled
-  if (!fs.existsSync(path.join(zkConfigPath, 'contract', 'index.js'))) {
-    console.error('Contract not compiled! Run: npm run compile');
-    process.exit(1);
-  }
-
   const rl = createInterface({ input: stdin, output: stdout });
-
+  
   try {
-    // 1. Wallet setup
-    console.log('─── Step 1: Wallet Setup ───────────────────────────────────────\n');
-    const choice = await rl.question(
-      '  [1] Create new wallet\n  [2] Restore from seed\n  > '
-    );
+    const seedEnv = process.env.SEED?.trim();
+    let seed = seedEnv;
 
-    const seed = choice.trim() === '2'
-      ? await rl.question('\n  Enter your 64-character seed: ')
-      : toHex(Buffer.from(generateRandomSeed()));
-
-    if (choice.trim() !== '2') {
-      console.log(
-        `\n  ⚠️  SAVE THIS SEED (you'll need it later):\n  ${seed}\n`
-      );
+    if (!seed) {
+      console.log(kleur.yellow('\n  No $SEED environment variable found.'));
+      seed = (await rl.question(kleur.cyan('  Enter your wallet seed: '))).trim();
     }
 
-    console.log('  Creating wallet...');
-    const walletCtx = await createWallet(seed);
+    if (!seed || seed.length < 1) {
+      throw new Error('Seed is required for deployment.');
+    }
 
-    console.log('  Syncing with network...');
-    const state = await walletCtx.wallet.waitForSyncedState();
+    console.log(kleur.magenta('\n🚀 Deploying CoinFlip contract...'));
     
-    const address = walletCtx.unshieldedKeystore.getBech32Address();
-    const balance = state.unshielded.balances[unshieldedToken().raw] ?? 0n;
-
-    console.log(`\n  Wallet Address: ${address}`);
-    console.log(`  Balance: ${balance.toLocaleString()} tNight\n`);
-
-        // 2. Fund wallet if needed
-    if (balance === 0n) {
-      console.log('─── Step 2: Fund Your Wallet ───────────────────────────────────\n');
-      console.log('  Visit: https://faucet.preprod.midnight.network/');
-      console.log(`  Address: ${address}\n`);
-      console.log('  Waiting for funds...');
-
-      await Rx.firstValueFrom(
-        walletCtx.wallet.state().pipe(
-          Rx.throttleTime(10000),
-          Rx.filter((s) => s.isSynced),
-          Rx.map((s) => s.unshielded.balances[unshieldedToken().raw] ?? 0n),
-          Rx.filter((b) => b > 0n),
-        ),
-      );
-      console.log('  Funds received!\n');
-    }
-
-    // 3. Register for DUST
-    console.log('─── Step 3: DUST Token Setup ───────────────────────────────────\n');
-    const dustState = await Rx.firstValueFrom(
-      walletCtx.wallet.state().pipe(Rx.filter((s) => s.isSynced))
-    );
-
-    if (dustState.dust.balance(new Date()) === 0n) {
-      const nightUtxos = dustState.unshielded.availableCoins.filter(
-        (c) => !c.meta?.registeredForDustGeneration
-      );
-      
-      if (nightUtxos.length > 0) {
-        console.log('  Registering for DUST generation...');
-        const recipe = await walletCtx.wallet.registerNightUtxosForDustGeneration(
-          nightUtxos,
-          walletCtx.unshieldedKeystore.getPublicKey(),
-          (payload) => walletCtx.unshieldedKeystore.signData(payload),
-        );
-        const signedRecipe = await walletCtx.wallet.signRecipe(recipe, (payload) =>
-          walletCtx.unshieldedKeystore.signData(payload),
-        );
-        await walletCtx.wallet.submitTransaction(
-          await walletCtx.wallet.finalizeRecipe(signedRecipe)
-        );
-      }
-
-      console.log('  Waiting for DUST tokens...');
-      await Rx.firstValueFrom(
-        walletCtx.wallet.state().pipe(
-          Rx.throttleTime(5000),
-          Rx.filter((s) => s.isSynced),
-          Rx.filter((s) => s.dust.balance(new Date()) > 0n)
-        ),
-      );
-    }
-    console.log('  DUST tokens ready!\n');
-
-        // 4. Deploy contract
-    console.log('─── Step 4: Deploy Contract ────────────────────────────────────\n');
-    console.log('  Setting up providers...');
+    const walletCtx = await createWallet(seed);
+    console.log(kleur.yellow('  Syncing wallet...'));
+    await walletCtx.wallet.waitForSyncedState();
+    
     const providers = await createProviders(walletCtx);
+    
+    // Wait for enough dust balance
+    const state = await firstValueFrom(walletCtx.wallet.state().pipe(filter(s => s.isSynced)));
+    const dustBalance = state.dust.balance(new Date());
+    console.log(kleur.gray(`  Current DUST: ${dustBalance.toLocaleString()}`));
 
-    console.log('  Deploying contract (this may take 30-60 seconds)...\n');
-    const deployed = await deployContract(providers, {
+    if (dustBalance === 0n) {
+      console.log(kleur.red('  ❌ Error: Your wallet has 0 DUST. Please fund it first.\n'));
+      return;
+    }
+
+    console.log(kleur.yellow('  Deploying (this may take 20-30 seconds)...'));
+    const contract = await deployContract(providers, {
       compiledContract,
       args: [],
     });
 
-    const contractAddress = deployed.deployTxData.public.contractAddress;
-    console.log('  ✅ Contract deployed successfully!\n');
-    console.log(`  Contract Address: ${contractAddress}\n`);
+    console.log(kleur.green('\n✅ Deployed Successfully!'));
+    console.log(`${kleur.bold('Contract Address:')} ${contract.deployTxData.public.contractAddress}`);
 
-    // 5. Save deployment info
-    const deploymentInfo = {
-      contractAddress,
-      seed,
-      network: 'preprod',
-      deployedAt: new Date().toISOString(),
-    };
-
-    fs.writeFileSync('deployment.json', JSON.stringify(deploymentInfo, null, 2));
-    console.log('  Saved to deployment.json\n');
-
+    fs.writeFileSync('deployment.json', JSON.stringify({
+      contractAddress: contract.deployTxData.public.contractAddress,
+      networkId: 'preprod'
+    }, null, 2));
+    
     await walletCtx.wallet.stop();
-    console.log('─── Deployment Complete! ───────────────────────────────────────\n');
   } finally {
     rl.close();
   }
 }
 
-main().catch(console.error);
+main().catch((e) => {
+  console.error(kleur.red(`\n❌ Deployment Failed: ${e instanceof Error ? e.message : e}\n`));
+  process.exit(1);
+});
