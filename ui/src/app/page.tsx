@@ -1,20 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCcw, Orbit } from "lucide-react";
+import { RefreshCcw, Hand, Lock, Fingerprint } from "lucide-react";
 import { Coin } from "@/components/Coin";
-import { CommitCard } from "@/components/CommitCard";
-import { ChoiceButtons } from "@/components/ChoiceButtons";
-import { RevealCard } from "@/components/RevealCard";
+import { TimelineStepper, LoadingPhase } from "@/components/TimelineStepper";
+import { Toast } from "@/components/Toast";
 import { ResultCard } from "@/components/ResultCard";
-import { VerificationCard } from "@/components/VerificationCard";
 import { commit, reveal, getResult, verify } from "@/lib/api";
 
 type GameState = "idle" | "committed" | "chosen" | "revealed" | "verified";
 
 export default function Home() {
   const [gameState, setGameState] = useState<GameState>("idle");
-  const [loading, setLoading] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>(null);
+  const [error, setError] = useState<string | null>(null);
   
   const [commitHash, setCommitHash] = useState<string | null>(null);
   const [userChoice, setUserChoice] = useState<"HEADS" | "TAILS" | null>(null);
@@ -24,7 +23,8 @@ export default function Home() {
 
   const startFlip = async () => {
     try {
-      setLoading(true);
+      setLoadingPhase("locking");
+      setError(null);
       setGameState("idle");
       setCommitHash(null);
       setUserChoice(null);
@@ -35,11 +35,12 @@ export default function Home() {
       const hash = await commit();
       setCommitHash(hash);
       setGameState("committed");
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to connect to Midnight Network. Please ensure House Node is running.");
+      setError("Failed to seal commitment on the blockchain. Check connection.");
+      setGameState("idle");
     } finally {
-      setLoading(false);
+      setLoadingPhase(null);
     }
   };
 
@@ -47,14 +48,16 @@ export default function Home() {
     try {
       setUserChoice(choice);
       setGameState("chosen");
-      setLoading(true);
+      setLoadingPhase("revealing");
+      setError(null);
 
       const revSecret = await reveal();
       setSecret(revSecret);
       setGameState("revealed");
       
-      // Delay for cognitive digestion / dramatic effect
-      await new Promise(r => setTimeout(r, 800));
+      setLoadingPhase("verifying");
+      // Add deliberate delay to build anticipation
+      await new Promise(r => setTimeout(r, 1200));
 
       const sysResult = await getResult(revSecret);
       setResult(sysResult);
@@ -63,16 +66,18 @@ export default function Home() {
       setIsVerified(verified);
       setGameState("verified");
 
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Cryptographic verification failed. Check connection.");
+      setError("Cryptographic verification failed or network timeout.");
     } finally {
-      setLoading(false);
+      setLoadingPhase(null);
     }
   };
 
   const resetGame = () => {
     setGameState("idle");
+    setLoadingPhase(null);
+    setError(null);
     setCommitHash(null);
     setUserChoice(null);
     setSecret(null);
@@ -82,89 +87,101 @@ export default function Home() {
 
   return (
     <main className="min-h-screen relative flex flex-col pt-16 pb-32 px-4 sm:px-6 overflow-x-hidden">
-      <div className="max-w-2xl mx-auto w-full relative z-10">
+      <div className="max-w-xl mx-auto w-full relative z-10">
         
         {/* Header */}
-        <header className="text-center mb-16 relative">
+        <header className="text-center mb-12 relative animate-fade-in">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-brand-purple/20 rounded-full blur-[100px] -z-10 animate-pulse" />
           
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6 backdrop-blur-md">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#48bb78] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#48bb78]"></span>
-            </span>
-            <span className="text-xs font-semibold tracking-wider text-white/80 uppercase">Midnight Preprod Active</span>
-          </div>
-
-          <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-br from-white via-white/90 to-brand-purple/70">
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-br from-white via-white/90 to-brand-purple/70">
             Provably Fair
           </h1>
-          <p className="text-muted text-sm sm:text-base tracking-[0.1em] font-medium max-w-md mx-auto leading-relaxed">
-            A zero-trust cryptographic coin flip powered by Midnight ZK proofs.
+          <p className="text-muted text-sm sm:text-base font-medium max-w-sm mx-auto leading-relaxed">
+            Test a provably fair coin flip powered by Midnight cryptography. Zero trust required.
           </p>
         </header>
 
-        {/* Main interactive area */}
+        {/* Dynamic Interactive Area */}
         <div className="flex flex-col items-center">
           
           <Coin 
-            flipping={gameState === "chosen" || gameState === "revealed"} 
+            flipping={loadingPhase === "revealing" || loadingPhase === "verifying"} 
             result={gameState === "verified" ? result : null} 
           />
 
-          {gameState === "idle" && !loading && (
-            <button 
-              onClick={startFlip}
-              className="mt-8 px-10 py-5 bg-gradient-to-r from-brand-purple-dark to-brand-purple hover:from-brand-purple hover:to-brand-purple-dark text-white rounded-2xl font-bold tracking-[0.2em] text-lg shadow-[0_0_30px_rgba(168,85,247,0.4)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center gap-3 group"
-            >
-              <Orbit className="w-6 h-6 group-hover:rotate-180 transition-transform duration-700" />
-              START PROTOCOL
-            </button>
+          {/* Idle State Preview & CTA */}
+          {gameState === "idle" && !loadingPhase && (
+            <div className="w-full flex flex-col items-center animate-slide-up mt-6">
+              
+              <button 
+                onClick={startFlip}
+                className="px-12 py-5 bg-gradient-to-r from-brand-purple-dark to-brand-purple hover:from-brand-purple hover:to-brand-purple-dark text-white rounded-2xl font-bold tracking-[0.2em] text-lg shadow-[0_0_40px_rgba(168,85,247,0.3)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center gap-3 w-full sm:w-auto justify-center group z-20 relative"
+              >
+                <Fingerprint className="w-6 h-6 group-hover:scale-110 transition-transform duration-500 opacity-80" />
+                FLIP COIN
+              </button>
+
+              <div className="mt-16 grid grid-cols-3 gap-4 text-center max-w-md w-full opacity-60">
+                <div className="flex flex-col gap-2 relative">
+                  <div className="mx-auto w-10 h-10 rounded-full glass-panel flex items-center justify-center border-white/5">
+                    <Lock className="w-4 h-4 text-white/80" />
+                  </div>
+                  <span className="text-xs font-medium tracking-wide">1. System Locks</span>
+                  <div className="hidden sm:block absolute top-5 left-[60%] right-[-40%] h-[1px] bg-gradient-to-r from-white/20 to-transparent" />
+                </div>
+                <div className="flex flex-col gap-2 relative">
+                  <div className="mx-auto w-10 h-10 rounded-full glass-panel flex items-center justify-center border-white/5">
+                    <Hand className="w-4 h-4 text-white/80" />
+                  </div>
+                  <span className="text-xs font-medium tracking-wide">2. You Choose</span>
+                  <div className="hidden sm:block absolute top-5 left-[60%] right-[-40%] h-[1px] bg-gradient-to-r from-white/20 to-transparent" />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="mx-auto w-10 h-10 rounded-full glass-panel flex items-center justify-center border-white/5">
+                    <RefreshCcw className="w-4 h-4 text-white/80" />
+                  </div>
+                  <span className="text-xs font-medium tracking-wide">3. Fair Reveal</span>
+                </div>
+              </div>
+
+            </div>
           )}
 
-          <div className="w-full mt-12 flex flex-col gap-5 perspective-1000">
-            {/* 1. Commit Phase */}
-            {(gameState !== "idle" || loading) && (
-              <CommitCard commitHash={commitHash} loading={loading && gameState === "idle"} />
-            )}
+          {/* Chronological Timeline */}
+          {(gameState !== "idle" || loadingPhase === "locking") && (
+            <TimelineStepper 
+              gameState={gameState}
+              loadingPhase={loadingPhase}
+              commitHash={commitHash}
+              userChoice={userChoice}
+              secret={secret}
+              result={result}
+              isVerified={isVerified}
+              onChoice={handleChoice}
+            />
+          )}
 
-            {/* 2. User Choice Phase */}
-            {gameState !== "idle" && commitHash && (
-              <ChoiceButtons 
-                onChoice={handleChoice} 
-                disabled={gameState !== "committed"} 
-                choice={userChoice} 
-              />
-            )}
-
-            {/* 3. Reveal Phase */}
-            {(gameState === "revealed" || gameState === "verified" || (loading && gameState === "chosen")) && (
-              <RevealCard secret={secret} loading={loading && gameState === "chosen"} />
-            )}
-
-            {/* 4. Result Phase */}
-            {gameState === "verified" && (
-              <>
-                <ResultCard result={result} userChoice={userChoice} />
-                <VerificationCard isVerified={isVerified} isVisible={true} />
-              </>
-            )}
-
-            {gameState === "verified" && (
-              <div className="mt-12 flex justify-center animate-slide-up" style={{ animationDelay: "0.2s" }}>
+          {/* Ultimate Result Phase */}
+          {gameState === "verified" && (
+            <div className="w-full mt-8 animate-slide-up">
+              <ResultCard result={result} userChoice={userChoice} />
+              
+              <div className="mt-8 flex justify-center">
                 <button 
                   onClick={resetGame}
-                  className="px-8 py-3 glass-panel hover:bg-white/10 text-white rounded-xl font-bold tracking-widest text-sm transition-all duration-300 active:scale-95 flex items-center gap-2 group"
+                  className="px-8 py-4 glass-panel hover:bg-white/10 text-white rounded-xl font-bold tracking-widest text-sm transition-all duration-300 active:scale-95 flex items-center gap-2 group"
                 >
                   <RefreshCcw className="w-4 h-4 group-hover:-rotate-180 transition-transform duration-500" />
                   NEW ROUND
                 </button>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
 
+        </div>
       </div>
+
+      <Toast message={error} onClose={() => setError(null)} />
     </main>
   );
 }
