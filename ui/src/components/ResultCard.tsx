@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { Trophy, XCircle } from "lucide-react";
 
 export function ResultCard({ 
   result, 
@@ -13,16 +14,21 @@ export function ResultCard({
   const isWin = result === userChoice;
 
   return (
-    <div className={`rounded-xl p-6 border animate-slide-up mb-4 mx-auto w-full shadow-lg text-center transition-colors duration-500
-      ${isWin ? "bg-success/10 border-success/30" : "bg-error/10 border-error/30"}
+    <div className={`rounded-2xl p-6 sm:p-8 animate-slide-up w-full text-center transition-all duration-700 relative overflow-hidden
+      ${isWin 
+        ? "bg-gradient-to-b from-[rgba(72,187,120,0.1)] to-[rgba(72,187,120,0.02)] border border-[rgba(72,187,120,0.3)] shadow-[0_0_30px_rgba(72,187,120,0.15)]" 
+        : "bg-gradient-to-b from-[rgba(245,101,101,0.1)] to-[rgba(245,101,101,0.02)] border border-[rgba(245,101,101,0.3)] shadow-[0_0_30px_rgba(245,101,101,0.15)]"}
     `}>
-      <h2 className="text-sm uppercase tracking-widest text-muted mb-2">Final Result</h2>
-      <div className="text-3xl font-bold mb-4 font-mono">
-        🎯 {result}
+      <h2 className="text-xs uppercase tracking-[0.3em] text-white/50 mb-3 font-semibold">Verified Outcome</h2>
+      
+      <div className="text-4xl sm:text-5xl font-bold mb-6 font-mono tracking-tight drop-shadow-lg">
+        {result}
       </div>
-      <div className={`text-xl font-bold tracking-wide rounded-lg py-2
-        ${isWin ? "text-success bg-success/10" : "text-error bg-error/10"}
+      
+      <div className={`inline-flex items-center gap-2 text-lg sm:text-xl font-bold tracking-[0.2em] rounded-xl px-6 py-3
+        ${isWin ? "text-[#48bb78] bg-[#48bb78]/10" : "text-[#f56565] bg-[#f56565]/10"}
       `}>
+        {isWin ? <Trophy className="w-5 h-5 sm:w-6 sm:h-6" /> : <XCircle className="w-5 h-5 sm:w-6 sm:h-6" />}
         {isWin ? "YOU WIN" : "YOU LOSE"}
       </div>
     </div>

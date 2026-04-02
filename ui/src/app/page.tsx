@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RefreshCcw, Orbit } from "lucide-react";
 import { Coin } from "@/components/Coin";
 import { CommitCard } from "@/components/CommitCard";
 import { ChoiceButtons } from "@/components/ChoiceButtons";
@@ -36,7 +37,7 @@ export default function Home() {
       setGameState("committed");
     } catch (err) {
       console.error(err);
-      alert("Failed to commit to blockchain. Please try again.");
+      alert("Failed to connect to Midnight Network. Please ensure House Node is running.");
     } finally {
       setLoading(false);
     }
@@ -52,8 +53,8 @@ export default function Home() {
       setSecret(revSecret);
       setGameState("revealed");
       
-      // Add a slight delay for dramatic effect / cognitive digestion
-      await new Promise(r => setTimeout(r, 600));
+      // Delay for cognitive digestion / dramatic effect
+      await new Promise(r => setTimeout(r, 800));
 
       const sysResult = await getResult(revSecret);
       setResult(sysResult);
@@ -64,7 +65,7 @@ export default function Home() {
 
     } catch (err) {
       console.error(err);
-      alert("Verification failed. Please try again.");
+      alert("Cryptographic verification failed. Check connection.");
     } finally {
       setLoading(false);
     }
@@ -80,17 +81,26 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex flex-col pt-12 pb-24 px-4 sm:px-6">
-      <div className="max-w-2xl mx-auto w-full">
+    <main className="min-h-screen relative flex flex-col pt-16 pb-32 px-4 sm:px-6 overflow-x-hidden">
+      <div className="max-w-2xl mx-auto w-full relative z-10">
         
         {/* Header */}
-        <header className="text-center mb-10 text-brand-purple">
-          <h1 className="text-4xl font-extrabold tracking-tight mb-2 text-brand-purple-dark">
-            Midnight Coin Flip
+        <header className="text-center mb-16 relative">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-brand-purple/20 rounded-full blur-[100px] -z-10 animate-pulse" />
+          
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6 backdrop-blur-md">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#48bb78] opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#48bb78]"></span>
+            </span>
+            <span className="text-xs font-semibold tracking-wider text-white/80 uppercase">Midnight Preprod Active</span>
+          </div>
+
+          <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-br from-white via-white/90 to-brand-purple/70">
+            Provably Fair
           </h1>
-          <p className="text-muted text-sm uppercase tracking-widest font-semibold flex items-center justify-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-success animate-pulse"></span>
-            Live on Preprod Network
+          <p className="text-muted text-sm sm:text-base tracking-[0.1em] font-medium max-w-md mx-auto leading-relaxed">
+            A zero-trust cryptographic coin flip powered by Midnight ZK proofs.
           </p>
         </header>
 
@@ -105,13 +115,14 @@ export default function Home() {
           {gameState === "idle" && !loading && (
             <button 
               onClick={startFlip}
-              className="mt-4 px-8 py-4 bg-brand-purple hover:bg-brand-purple-dark text-white rounded-xl font-bold tracking-widest text-lg shadow-[0_0_20px_rgba(159,122,234,0.4)] transition-all active:scale-95"
+              className="mt-8 px-10 py-5 bg-gradient-to-r from-brand-purple-dark to-brand-purple hover:from-brand-purple hover:to-brand-purple-dark text-white rounded-2xl font-bold tracking-[0.2em] text-lg shadow-[0_0_30px_rgba(168,85,247,0.4)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center gap-3 group"
             >
-              START FLIP
+              <Orbit className="w-6 h-6 group-hover:rotate-180 transition-transform duration-700" />
+              START PROTOCOL
             </button>
           )}
 
-          <div className="w-full mt-8 flex flex-col gap-4">
+          <div className="w-full mt-12 flex flex-col gap-5 perspective-1000">
             {/* 1. Commit Phase */}
             {(gameState !== "idle" || loading) && (
               <CommitCard commitHash={commitHash} loading={loading && gameState === "idle"} />
@@ -140,12 +151,13 @@ export default function Home() {
             )}
 
             {gameState === "verified" && (
-              <div className="mt-8 flex justify-center animate-fade-in">
+              <div className="mt-12 flex justify-center animate-slide-up" style={{ animationDelay: "0.2s" }}>
                 <button 
                   onClick={resetGame}
-                  className="px-6 py-2 bg-surface hover:bg-surface/80 border border-brand-purple/50 text-white rounded-lg font-semibold transition-all active:scale-95"
+                  className="px-8 py-3 glass-panel hover:bg-white/10 text-white rounded-xl font-bold tracking-widest text-sm transition-all duration-300 active:scale-95 flex items-center gap-2 group"
                 >
-                  PLAY AGAIN
+                  <RefreshCcw className="w-4 h-4 group-hover:-rotate-180 transition-transform duration-500" />
+                  NEW ROUND
                 </button>
               </div>
             )}

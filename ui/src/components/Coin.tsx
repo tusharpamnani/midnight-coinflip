@@ -4,15 +4,37 @@ import { classNames } from "@/lib/utils";
 
 export function Coin({ flipping, result }: { flipping: boolean, result?: "HEADS" | "TAILS" | null }) {
   return (
-    <div className="flex flex-col items-center justify-center my-6">
+    <div className="flex flex-col items-center justify-center my-10 animate-float" style={{ perspective: "1000px" }}>
       <div 
         className={classNames(
-          "w-24 h-24 sm:w-32 sm:h-32 rounded-full border-[3px] sm:border-[4px] border-brand-purple-dark text-brand-purple flex items-center justify-center bg-surface shadow-[0_0_25px_rgba(107,70,193,0.4)] transition-all duration-500",
-          flipping && "animate-flip"
+          "relative w-32 h-32 sm:w-40 sm:h-40 rounded-full flex items-center justify-center transition-all bg-gradient-to-tr from-brand-purple to-brand-blue",
+          "shadow-[0_0_50px_rgba(168,85,247,0.3)] border border-white/20",
+          flipping ? "animate-flip-3d" : "duration-1000"
         )}
+        style={{ transformStyle: "preserve-3d", transform: result === "TAILS" ? "rotateY(180deg)" : "rotateY(0deg)" }}
       >
-        <div className="text-3xl sm:text-5xl font-bold font-mono">
-          {flipping ? "?" : result === "HEADS" ? "H" : result === "TAILS" ? "T" : "?"}
+        {/* Front - HEADS */}
+        <div 
+          className="absolute inset-0 rounded-full flex flex-col items-center justify-center bg-[#0a0a0a] m-[3px] border border-white/10 overflow-hidden"
+          style={{ backfaceVisibility: "hidden" }}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(168,85,247,0.3),transparent_50%)]" />
+          <span className="text-4xl sm:text-5xl font-bold font-mono tracking-tighter text-white z-10 drop-shadow-md">
+            H
+          </span>
+          <span className="text-[10px] sm:text-xs text-white/50 tracking-[0.2em] mt-1 z-10">HEADS</span>
+        </div>
+
+        {/* Back - TAILS */}
+        <div 
+          className="absolute inset-0 rounded-full flex flex-col items-center justify-center bg-[#0a0a0a] m-[3px] border border-white/10 overflow-hidden"
+          style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(59,130,246,0.3),transparent_50%)]" />
+          <span className="text-4xl sm:text-5xl font-bold font-mono tracking-tighter text-white z-10 drop-shadow-md">
+            T
+          </span>
+          <span className="text-[10px] sm:text-xs text-white/50 tracking-[0.2em] mt-1 z-10">TAILS</span>
         </div>
       </div>
     </div>
