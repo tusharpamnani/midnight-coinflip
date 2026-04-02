@@ -105,6 +105,29 @@ Shows:
 
 ---
 
+## 🌐 Web UI (Next.js)
+
+The project now includes a **Web Frontend** demonstrating the cryptographic interaction visually.
+
+To spin up the web interface instantly:
+
+1. **Start the House Server**
+   In one terminal, launch the system wallet holder using your securely funded seed:
+   ```bash
+   export PRIVATE_STATE_PASSWORD='your-strong-password'
+   npx tsx src/server.ts
+   ```
+
+2. **Launch the UI**
+   In a separate terminal, run the Next.js development server:
+   ```bash
+   cd ui
+   npm run dev
+   ```
+3. Open `http://localhost:3000` to interact with the provably fair coin flip via a sleek, interactive timeline.
+
+---
+
 ## Example Flow
 
 ```text
