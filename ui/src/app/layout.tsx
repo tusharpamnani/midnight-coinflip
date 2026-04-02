@@ -13,8 +13,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Midnight Coin Flip | Provably Fair",
-  description: "A cryptographically secure, zero-trust coin flip on the Midnight blockchain.",
+  title: "FairFlip | Provably Fair",
+  description: "Provably Fair Coin Flips on Midnight",
 };
 
 export default function RootLayout({
